@@ -612,6 +612,18 @@ function InkAwayView:openPenInput()
             add(vspan(4))
             add(self:sheetHint(_("Sends only the part of the screen that changed, not the whole screen, each time ink is drawn. Turn it off if parts of the screen show old content."), content_w))
         end
+        if self:settleProbeAvailable() then
+            add(vspan(10))
+            add(self:sheetLabel("Colour settle probe"))
+            add(vspan(6))
+            local probe = self._settle_probe
+            add(self:segmentedRow({ { "normal", "Normal" }, { "skip", "Skip settle" }, { "off", "Stop" } },
+                probe and (probe.skip and "skip" or "normal") or "off", content_w,
+                function(mode)
+                    closeSelf()
+                    self:setSettleProbe(mode)
+                end))
+        end
         add(vspan(12))
         add(SliderRow:new{ label = _("Stabilizer"), value = self.stabilizer, min = 0, max = 100,
             width = content_w, parent = menu, format = function(v) return tostring(v) end,

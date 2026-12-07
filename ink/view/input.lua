@@ -623,6 +623,7 @@ function InkAwayView:onStylusSlot(inp, slot)
     if role == Stylus.ROLE_PEN_OUT then
         -- The pen left range. If its lift never arrived, this is the lift.
         if Stylus.step(self._pen_state, -1) == "up" then
+            if self._settle_probe then self._settle_probe:contact("up") end
             self:penUp()
             self._pen_owner = nil
         end
@@ -646,6 +647,7 @@ function InkAwayView:onStylusSlot(inp, slot)
         if self:penOnUI(x, y) then return self:penUiStart(sn, x, y) end
     end
     local action = Stylus.step(self._pen_state, slot.id)
+    if self._settle_probe then self._settle_probe:contact(action) end
     if action == "down" then
         self._pen_owner = sn        -- this slot owns the stroke until it lifts
         self:penDown(slot, facts)

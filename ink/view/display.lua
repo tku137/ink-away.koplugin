@@ -801,6 +801,26 @@ function InkAwayView:queueReconcile(r, pad, drive)
     UIManager:scheduleIn(RECONCILE_SEC, self._reconcile_cb)
 end
 
+function InkAwayView:settleProbeAvailable()
+    return Device.model == "Kobo_monza" and self.notebook and not self.over_book
+        and not self.floating and self.palm_reject and self:kaleido()
+        and Screen:isColorEnabled() and type(Screen.mech_refresh) == "function"
+end
+
+function InkAwayView:stopSettleProbe(reason)
+    local probe = self._settle_probe
+    if not probe then return end
+    self._settle_probe = nil
+    probe:finish(reason)
+end
+
+function InkAwayView:setSettleProbe(mode)
+    self:stopSettleProbe("mode changed")
+    if mode ~= "off" and self:settleProbeAvailable() then
+        self._settle_probe = require("ink/settleprobe").start(Screen, mode == "skip")
+    end
+end
+
 function InkAwayView:runReconcile()
     UIManager:unschedule(self._reconcile_cb)
     if self.closing then self._reconcile, self._reconcile_drive = nil, nil; return end
@@ -811,6 +831,15 @@ function InkAwayView:runReconcile()
     local q, drive = self._reconcile, self._reconcile_drive
     self._reconcile, self._reconcile_drive = nil, nil
     if q then
+        local probe = self._settle_probe
+        if probe then
+            local v = self.view
+            local x0, y0, x1, y1 = clipToArea(v, q)
+            if x0 then
+                probe:reconcile(v.area_x + x0, v.area_y + y0, x1 - x0, y1 - y0, drive and "partial" or "ui")
+            end
+            if probe.skip then return end
+        end
         self._area_only = true          -- only drawing-area pixels changed
         if drive then
             -- Ink drawn in its own colours already holds its final values, which

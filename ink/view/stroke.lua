@@ -267,7 +267,11 @@ function InkAwayView:addScreenPoint(sx, sy, fresh, lift)
             cx, cy = self.sm_x, self.sm_y
         end
         local p = self._live_pressured and self:livePressure(sx, sy, fresh) or nil
+        local probe = self._settle_probe
+        local points = probe and self._pen_feeding and self.canvas.live and self.canvas.live.pts
+        local count = points and #points
         self.canvas:addPoint(cx, cy, p)
+        if count and #points > count then probe.points = probe.points + 1 end
         self:stampLive(cx, cy, fresh, p)
     end
     if not erasing then return end
@@ -665,6 +669,7 @@ function InkAwayView:finalizeStroke()
         for i = 1, #lp do raw[i] = lp[i] end
     end
     local committed = self.canvas:finishStroke()
+    if self._settle_probe and committed then self._settle_probe:commit() end
     if self._wl then self:washEnd() end   -- the page under it is drawn again from the op below
     if self._sm then self:smudgeEnd() end
     self:layerStrokeEnd(committed)   -- under other layers: the page there drawn again
