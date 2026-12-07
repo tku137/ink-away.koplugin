@@ -45,6 +45,7 @@ if exists(EMU .. "/luajit") then
     end
 end
 local fail = 0
+suites[#suites + 1] = "tests/coloursettle.lua"
 suites[#suites + 1] = "tests/booxink.lua"
 suites[#suites + 1] = "tests/booxinput.lua"
 suites[#suites + 1] = "tests/booxdisplay.lua"

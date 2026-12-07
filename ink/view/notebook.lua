@@ -151,6 +151,9 @@ end
 -- Load the current notebook page into the canvas and repaint.
 function InkAwayView:nbLoad()
     if not self.notebook then return end
+    -- Wait for the old page's colour update before sending the new page. Its
+    -- queued live ink is already in the notebook and has no screen work left.
+    local discard = self:finishColourSettle(true)
     -- leaving the first page: its Bookshelf cover keeps a snapshot of it, from
     -- the canvas, which still shows it (see shelfSnapshot)
     self:shelfSnapshot(self._shown_page ~= nil and self._shown_page == self.notebook.pages[1])
@@ -173,6 +176,8 @@ function InkAwayView:nbLoad()
     if self._turns_since_full >= every then
         self._turns_since_full = 0
         UIManager:setDirty(self, "full")
+    elseif discard then
+        UIManager:setDirty(self, "ui")
     elseif self:colourPanel() then
         self:refreshPageTurn("ui")
     else
@@ -687,6 +692,7 @@ end
 -- Leave notebook mode and return to the single-canvas layout.
 function InkAwayView:exitNotebook()
     if not self.notebook then return end
+    self:finishColourSettle(true)
     self:closeNotebookPDF()
     self.notebook = nil
     self.nb_bar_h = 0

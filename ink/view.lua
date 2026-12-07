@@ -431,6 +431,7 @@ function InkAwayView:onShow()
 end
 
 function InkAwayView:onSetDimensions()
+    self:finishColourSettle(true)
     self:handleScreenResize()
     UIManager:setDirty(self, "full")
 end
@@ -438,6 +439,7 @@ end
 -- KOReader puts the reader to sleep: the Elipsa's display helper stops (see
 -- startElipsaDrive) and so does sharing.
 function InkAwayView:onSuspend()
+    self:finishColourSettle()
     self._boox_contact = nil
     self:cancelOcrApi()
     self:stopElipsaDrive()
@@ -453,6 +455,7 @@ function InkAwayView:onResume()
 end
 
 function InkAwayView:onCloseWidget()
+    self:finishColourSettle(true)
     self.closing = true
     self:sharpCancel()
     self:cancelOcrApi()

@@ -801,6 +801,24 @@ function InkAwayView:queueReconcile(r, pad, drive)
     UIManager:scheduleIn(RECONCILE_SEC, self._reconcile_cb)
 end
 
+-- Only try the worker in the notebook path tested on the Libra Colour.
+function InkAwayView:colourSettleSupported()
+    return Device.model == "Kobo_monza" and self.notebook and not self.over_book
+        and not self.floating and self.live_colour and self:kaleido()
+        and Screen:isColorEnabled() and Screen.hw_dithering
+        and require("ink/coloursettle").supported(Screen)
+end
+
+function InkAwayView:finishColourSettle(discard)
+    local settle = self._colour_settle
+    if not settle then return false end
+    local busy = settle.job ~= nil
+    assert(settle:drain(discard), "Cannot confirm completion of the previous colour refresh")
+    UIManager:unschedule(self._reconcile_cb)
+    self._reconcile, self._reconcile_drive, self._colour_request = nil, nil, nil
+    return busy
+end
+
 function InkAwayView:runReconcile()
     UIManager:unschedule(self._reconcile_cb)
     if self.closing then self._reconcile, self._reconcile_drive = nil, nil; return end
@@ -820,7 +838,32 @@ function InkAwayView:runReconcile()
             -- drives every pixel of the rect without a flash, and on a Kaleido
             -- panel the dithering hint makes it the colour waveform, as KOReader
             -- does for its colour highlights.
-            self:dirtyAreaRect("partial", q, 0, self:kaleido())
+            if self:colourSettleSupported() then
+                local v = self.view
+                local x0, y0, x1, y1 = clipToArea(v, q)
+                if x0 then
+                    local area = GeomUI:new{ x = v.area_x + x0, y = v.area_y + y0, w = x1 - x0, h = y1 - y0 }
+                    local settle = self._colour_settle
+                    if not settle then
+                        settle = require("ink/coloursettle").new(Screen, UIManager)
+                        self._colour_settle = settle
+                    end
+                    self._colour_request = area
+                    UIManager:setDirty(self, function()
+                        if self._colour_request ~= area then return end
+                        self._colour_request = nil
+                        if self.closing or self:touchTarget() ~= self then return "ui", area end
+                        if self.capturing or (self._pen_state and self._pen_state.down) then
+                            self:queueReconcile(q, 0, true)
+                            return "fast", area
+                        end
+                        settle:arm(area)
+                        return "partial", area, true
+                    end)
+                end
+            else
+                self:dirtyAreaRect("partial", q, 0, self:kaleido())
+            end
         else
             self:dirtyAreaRect("ui", q, 0)
         end
