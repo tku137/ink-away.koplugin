@@ -814,15 +814,25 @@ end
 function InkAwayView:stopSettleProbe(reason)
     local probe = self._settle_probe
     if not probe then return end
-    self._settle_probe = nil
     probe:finish(reason)
+    self._settle_probe = nil
 end
 
 function InkAwayView:setSettleProbe(mode)
     self:stopSettleProbe("mode changed")
-    if mode ~= "off" and Device.model == "Kobo_monza" and not self:settleProbeBlocker() then
-        self._settle_probe = require("ink/settleprobe").start(Screen, mode == "skip")
+    if mode == "off" or Device.model ~= "Kobo_monza" or self:settleProbeBlocker() then return end
+    if mode == "worker" then
+        if not self.live_colour or not Screen.hw_dithering then
+            self:tell("Enable Colour while drawing and KOReader hardware dithering for the worker test.")
+            return
+        end
+        local Settle = require("ink/coloursettle")
+        if not Settle.supported(Screen) then
+            self:tell("The worker test needs portrait day mode, a native framebuffer and real marker waits.")
+            return
+        end
     end
+    self._settle_probe = require("ink/settleprobe").start(Screen, mode, self)
 end
 
 function InkAwayView:runReconcile()

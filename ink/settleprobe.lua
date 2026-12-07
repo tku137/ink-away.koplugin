@@ -25,9 +25,9 @@ function Probe:reconcile(x, y, w, h, mode)
     end
 end
 
-function Probe.start(screen, skip)
+function Probe.start(screen, mode, owner)
     local self = setmetatable({
-        screen = screen, skip = skip, hooks = {}, events = {}, omitted = 0,
+        screen = screen, mode = mode, skip = mode == "skip", hooks = {}, events = {}, omitted = 0,
         downs = 0, ups = 0, points = 0, commits = 0, active = true,
     }, Probe)
     self.started_at = self:now()
@@ -59,6 +59,19 @@ function Probe.start(screen, skip)
             and x <= r.x and y <= r.y and x + w >= r.x + r.w and y + h >= r.y + r.h
             and waveform ~= fb.waveform_fast and waveform ~= fb.waveform_a2
         if matched then self.expected = nil end
+        if mode == "worker" and matched and not flash and dither and waveform == fb.waveform_partial
+                and not (owner.closing or owner.capturing or (owner._pen_state and owner._pen_state.down)) then
+            if not self.settle then
+                local Settle = require("ink/coloursettle")
+                self.settle = Settle.new(screen, require("ui/uimanager"), original, function(event)
+                    self:record(event)
+                    if event == "worker dispatched" then self.worker_busy = true end
+                    if event == "worker fenced" then self.worker_busy = false end
+                end)
+            end
+            if self.settle:start({ flash, waveform, x, y, w, h, dither }) then return end
+            self:record("worker unavailable; using normal refresh")
+        end
         self.reconciling = matched
         local result = original(fb, flash, waveform, x, y, w, h, dither)
         self.reconciling = nil
@@ -77,7 +90,7 @@ function Probe:contact(action)
     if action == "down" then self.downs = self.downs + 1
     elseif action == "up" then self.ups = self.ups + 1
     else return end
-    self:record("pen " .. action)
+    self:record("pen " .. action .. (self.worker_busy and " during worker" or ""))
 end
 
 function Probe:commit()
@@ -86,13 +99,14 @@ function Probe:commit()
 end
 
 function Probe:finish(reason)
+    if self.settle then assert(self.settle:drain(), "Cannot close the colour probe before a confirmed refresh") end
     self.active = false
     for name, hook in pairs(self.hooks) do
         if self.screen[name] == hook.wrapper then self.screen[name] = hook.previous end
     end
     self.hooks = {}
     local prefix = "Ink Away settle probe"
-    logger.warn(prefix, self.skip and "control" or "normal", reason,
+    logger.warn(prefix, self.skip and "control" or self.mode, reason,
         string.format("down=%d up=%d points=%d commits=%d omitted=%d", self.downs, self.ups,
             self.points, self.commits, self.omitted))
     -- Keep output out of the input and refresh paths while measuring.

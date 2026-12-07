@@ -535,8 +535,9 @@ function InkAwayView:openPenInput()
                 add(self:sheetHint(blocker, content_w))
             else
                 local probe = self._settle_probe
-                add(self:segmentedRow({ { "normal", "Normal" }, { "skip", "Skip settle" }, { "off", "Stop" } },
-                    probe and (probe.skip and "skip" or "normal") or "off", content_w,
+                add(self:segmentedRow({
+                    { "normal", "Normal" }, { "worker", "Worker" }, { "skip", "Skip settle" }, { "off", "Stop" },
+                }, probe and probe.mode or "off", content_w,
                     function(mode)
                         closeSelf()
                         self:setSettleProbe(mode)
