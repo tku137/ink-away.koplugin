@@ -7532,6 +7532,35 @@ do
     UIManager.reset()
 end
 
+-- The Kobo probe explains an unavailable test rather than hiding its controls.
+do
+    UIManager.reset()
+    local model = Device.model
+    local refresh, colour = Screen.mech_refresh, Screen.isColorEnabled
+    local view = dofile("ink/view.lua"):new{}
+    Device.model = "Kobo_monza"
+    Screen.mech_refresh = function() end
+    Screen.isColorEnabled = function() return true end
+    view.kaleido = function() return true end
+    UIManager:show(view)
+
+    view.palm_reject = false
+    view:openPenInput()
+    ok(view:settleProbeBlocker():match("Palm rejection") and not findButton(view._peninput_dialog, "Skip settle"),
+        "settle probe: unavailable when Palm rejection is off")
+    view:closeSheet("_peninput_dialog")
+
+    view.palm_reject = true
+    view:startNotebook({ style = "lines", size = 40, strength = 45 })
+    view:openPenInput()
+    ok(not view:settleProbeBlocker() and findButton(view._peninput_dialog, "Skip settle") ~= nil,
+        "settle probe: control is reachable on a Kobo notebook")
+    view:closeSheet("_peninput_dialog")
+    UIManager:close(view)
+    Device.model, Screen.mech_refresh, Screen.isColorEnabled = model, refresh, colour
+    UIManager.reset()
+end
+
 print(("view: %d checks, %d failures"):format(checks, failures))
 require("testenv").cleanup()
 os.exit(failures == 0 and 0 or 1)

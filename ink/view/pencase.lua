@@ -522,9 +522,27 @@ function InkAwayView:openPenInput()
                         or _("Palm rejection needs KOReader 2026.07 or newer (that release added the pen input support). Please update KOReader and it will start working. On a reader without a pen it does nothing."))
                     return
                 end
+                if not on then self:stopSettleProbe("palm rejection disabled") end
                 self.palm_reject = on; self:setSetting("inkaway_palm_reject", on); self:applyPalmReject()
                 again()   -- show or hide the options that need it
             end })
+        if Device.model == "Kobo_monza" then
+            add(vspan(10))
+            add(self:sheetLabel("Colour settle probe"))
+            add(vspan(6))
+            local blocker = self:settleProbeBlocker()
+            if blocker then
+                add(self:sheetHint(blocker, content_w))
+            else
+                local probe = self._settle_probe
+                add(self:segmentedRow({ { "normal", "Normal" }, { "skip", "Skip settle" }, { "off", "Stop" } },
+                    probe and (probe.skip and "skip" or "normal") or "off", content_w,
+                    function(mode)
+                        closeSelf()
+                        self:setSettleProbe(mode)
+                    end))
+            end
+        end
         -- with palm rejection on, the pen writes and fingers can be kept for moving
         -- around: scrolling, turning pages, holding a picture or shape for its menu
         if self.palm_reject then
@@ -611,18 +629,6 @@ function InkAwayView:openPenInput()
                 end })
             add(vspan(4))
             add(self:sheetHint(_("Sends only the part of the screen that changed, not the whole screen, each time ink is drawn. Turn it off if parts of the screen show old content."), content_w))
-        end
-        if self:settleProbeAvailable() then
-            add(vspan(10))
-            add(self:sheetLabel("Colour settle probe"))
-            add(vspan(6))
-            local probe = self._settle_probe
-            add(self:segmentedRow({ { "normal", "Normal" }, { "skip", "Skip settle" }, { "off", "Stop" } },
-                probe and (probe.skip and "skip" or "normal") or "off", content_w,
-                function(mode)
-                    closeSelf()
-                    self:setSettleProbe(mode)
-                end))
         end
         add(vspan(12))
         add(SliderRow:new{ label = _("Stabilizer"), value = self.stabilizer, min = 0, max = 100,

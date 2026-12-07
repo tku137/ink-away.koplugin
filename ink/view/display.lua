@@ -801,10 +801,14 @@ function InkAwayView:queueReconcile(r, pad, drive)
     UIManager:scheduleIn(RECONCILE_SEC, self._reconcile_cb)
 end
 
-function InkAwayView:settleProbeAvailable()
-    return Device.model == "Kobo_monza" and self.notebook and not self.over_book
-        and not self.floating and self.palm_reject and self:kaleido()
-        and Screen:isColorEnabled() and type(Screen.mech_refresh) == "function"
+function InkAwayView:settleProbeBlocker()
+    if not self.palm_reject then return "Turn on Palm rejection to count stylus contacts." end
+    if not self.notebook or self.over_book or self.floating then
+        return "Open a standalone Ink Away notebook for this test."
+    end
+    if not self:kaleido() or not Screen:isColorEnabled() or type(Screen.mech_refresh) ~= "function" then
+        return "The probe needs enabled colour and the native Kobo display backend."
+    end
 end
 
 function InkAwayView:stopSettleProbe(reason)
@@ -816,7 +820,7 @@ end
 
 function InkAwayView:setSettleProbe(mode)
     self:stopSettleProbe("mode changed")
-    if mode ~= "off" and self:settleProbeAvailable() then
+    if mode ~= "off" and Device.model == "Kobo_monza" and not self:settleProbeBlocker() then
         self._settle_probe = require("ink/settleprobe").start(Screen, mode == "skip")
     end
 end
